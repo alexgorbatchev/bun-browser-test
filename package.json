@@ -1,0 +1,70 @@
+{
+  "name": "@alexgorbatchev/bun-browser-test",
+  "version": "0.1.0",
+  "description": "Bun-native Playwright browser test runner with React rendering, Tailwind PostCSS, and Istanbul coverage",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexgorbatchev/bun-browser-test.git"
+  },
+  "bin": {
+    "bun-browser-test": "./src/cli.ts"
+  },
+  "files": [
+    "src/*.ts",
+    "src/*.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./runtime": "./src/runtime.ts",
+    "./browser": "./src/browser.ts",
+    "./react": "./src/react.ts",
+    "./commands": "./src/commands.ts",
+    "./assets": "./src/assets.d.ts"
+  },
+  "dependencies": {
+    "@sinonjs/fake-timers": "^15.5.0",
+    "@testing-library/dom": "^10.4.2",
+    "dom-accessibility-api": "^0.6.3",
+    "istanbul-lib-coverage": "^3.2.2",
+    "istanbul-lib-instrument": "^6.0.3",
+    "postcss": "^8.5.10"
+  },
+  "peerDependencies": {
+    "@tailwindcss/postcss": "^4.0.0",
+    "playwright": "1.66.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@tailwindcss/postcss": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/bun": "1.5.0",
+    "@types/istanbul-lib-coverage": "^2.0.6",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@types/sinonjs__fake-timers": "^15.0.1",
+    "playwright": "1.66.1",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "tailwindcss": "^4.3.5",
+    "ts-unused": "github:alexgorbatchev/ts-unused#a1a920fc1ba8cdc77656dc187b84445ca8e392fb",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  }
+}
