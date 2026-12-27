@@ -168,11 +168,26 @@ export async function runBrowserTests(
     );
   }
 
+  const resolvedAliases = new Map<string, string>(
+    Object.entries(suite.aliases ?? {}).map(([spec, target]) => [
+      spec,
+      resolve(cwd, target),
+    ]),
+  );
+  const rewriteCssAliases = (rawCss: string): string => {
+    let out = rawCss;
+    for (const [spec, target] of resolvedAliases) {
+      out = out
+        .replaceAll(`@import "${spec}"`, `@import "${target}"`)
+        .replaceAll(`@import '${spec}'`, `@import '${target}'`);
+    }
+    return out;
+  };
   const postcssPlugins = await loadPostCssPlugins(cwd);
   const cssEntry = suite.css ? resolve(cwd, suite.css) : undefined;
   let compiledCss = "";
   if (cssEntry) {
-    const cssSource = await Bun.file(cssEntry).text();
+    const cssSource = rewriteCssAliases(await Bun.file(cssEntry).text());
     compiledCss = postcssPlugins.length
       ? (await postcss(postcssPlugins).process(cssSource, { from: cssEntry }))
           .css
@@ -204,12 +219,6 @@ export async function runBrowserTests(
   const testFileSet = new Set(testFiles);
   const reducedMotionSet = new Set(
     (suite.reducedMotion ?? []).map((p) => resolve(cwd, p)),
-  );
-  const resolvedAliases = new Map<string, string>(
-    Object.entries(suite.aliases ?? {}).map(([spec, target]) => [
-      spec,
-      resolve(cwd, target),
-    ]),
   );
   const urlAssets = new Map<string, string>();
   let urlAssetSeq = 0;
@@ -260,7 +269,7 @@ export async function runBrowserTests(
             if (cssEntry && args.path === cssEntry) {
               return { contents: "", loader: "js" };
             }
-            const rawCss = await Bun.file(args.path).text();
+            const rawCss = rewriteCssAliases(await Bun.file(args.path).text());
             const processed = postcssPlugins.length
               ? (
                   await postcss(postcssPlugins).process(rawCss, {
