@@ -5,7 +5,11 @@ export type {
   ISuiteConfig,
 } from "./config";
 export { runBrowserTests } from "./runner";
-export type { IBrowserTestRunSummary, IRunBrowserTestsOptions } from "./runner";
+export type {
+  IBrowserTestCaseResult,
+  IBrowserTestRunSummary,
+  IRunBrowserTestsOptions,
+} from "./runner";
 export type {
   BrowserCommand,
   CommandFn,

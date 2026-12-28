@@ -22,11 +22,21 @@ export interface IRunBrowserTestsOptions {
   filters?: string[];
 }
 
+export interface IBrowserTestCaseResult {
+  file: string;
+  name: string;
+  ok: boolean;
+  skipped?: boolean;
+  error?: string;
+  durationMs: number;
+}
+
 export interface IBrowserTestRunSummary {
   suite: string;
   files: number;
   passed: number;
   failed: number;
+  results: IBrowserTestCaseResult[];
   coverageFailures: string[];
   timingsMs: { css: number; build: number; run: number; total: number };
 }
@@ -217,6 +227,9 @@ export async function runBrowserTests(
     );
 
   const testFileSet = new Set(testFiles);
+  const setupImports = (suite.setupFiles ?? [])
+    .map((file) => `import ${JSON.stringify(resolve(cwd, file))};\n`)
+    .join("");
   const reducedMotionSet = new Set(
     (suite.reducedMotion ?? []).map((p) => resolve(cwd, p)),
   );
@@ -230,7 +243,10 @@ export async function runBrowserTests(
     target: "browser",
     splitting: true,
     sourcemap: "inline",
-    define: { "process.env.NODE_ENV": JSON.stringify("development") },
+    define: {
+      "process.env.NODE_ENV": JSON.stringify("development"),
+      ...suite.define,
+    },
     naming: { entry: "[dir]/[name].js" },
     plugins: [
       {
@@ -287,7 +303,7 @@ export async function runBrowserTests(
               const src = await Bun.file(args.path).text();
               const footer = `\nimport ${JSON.stringify(resolve(PACKAGE_SRC_DIR, "runtime.ts"))};\nimport { cleanup as __bunCleanup } from ${JSON.stringify(resolve(PACKAGE_SRC_DIR, "react.ts"))};\n(window as any).__runTestFile = (pattern?: string) => (globalThis as any).__bunRunAllTests(__bunCleanup, pattern);\n`;
               return {
-                contents: src + footer,
+                contents: setupImports + src + footer,
                 loader: args.path.endsWith(".tsx") ? "tsx" : "ts",
               };
             }
@@ -336,7 +352,7 @@ export async function runBrowserTests(
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
-    fetch(req) {
+    async fetch(req) {
       const { pathname } = new URL(req.url);
       if (pathname === "/preview.css") {
         return new Response(compiledCss, {
@@ -365,6 +381,10 @@ export async function runBrowserTests(
             return new Response(Bun.file(candidate));
         }
       }
+      if (suite.fetch) {
+        const handled = await suite.fetch(req);
+        if (handled) return handled;
+      }
       return new Response("Not found", { status: 404 });
     },
   });
@@ -378,6 +398,7 @@ export async function runBrowserTests(
     Math.max(4, Math.min(12, Math.floor(availableParallelism() / 2)));
   const combinedCoverage = createCoverageMap({});
   const customCommands = suite.commands ?? {};
+  const allResults: IBrowserTestCaseResult[] = [];
   let totalPass = 0;
   let totalFail = 0;
   let locSeq = 0;
@@ -385,7 +406,7 @@ export async function runBrowserTests(
 
   async function runItem(item: { file: string; idx: number }) {
     const context = await browser.newContext({
-      viewport: { width: 1280, height: 720 },
+      viewport: suite.viewport ?? { width: 1280, height: 720 },
       reducedMotion: reducedMotionSet.has(item.file)
         ? "reduce"
         : "no-preference",
@@ -531,6 +552,7 @@ export async function runBrowserTests(
         options.namePattern,
       )) as ITestRunResult[];
       for (const r of results) {
+        allResults.push({ file: rel, ...r });
         if (r.ok) {
           totalPass++;
         } else {
@@ -550,9 +572,15 @@ export async function runBrowserTests(
       }
     } catch (err) {
       totalFail++;
-      console.error(
-        `✗ ${rel} (runner error)\n  ${err instanceof Error ? err.message : String(err)}`,
-      );
+      const message = err instanceof Error ? err.message : String(err);
+      allResults.push({
+        file: rel,
+        name: "(runner error)",
+        ok: false,
+        error: message,
+        durationMs: 0,
+      });
+      console.error(`✗ ${rel} (runner error)\n  ${message}`);
     } finally {
       await context.close();
     }
@@ -615,6 +643,7 @@ export async function runBrowserTests(
     files: testFiles.length,
     passed: totalPass,
     failed: totalFail,
+    results: allResults,
     coverageFailures,
     timingsMs: {
       css: tCss - t0,

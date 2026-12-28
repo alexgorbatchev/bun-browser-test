@@ -33,6 +33,16 @@ export interface ISuiteConfig {
   coverage?: ICoverageConfig;
   /** Optional directories (relative to project root) served statically under `/<dir>/...`. */
   staticDirs?: string[];
+  /** Optional setup files (relative to project root) imported before each test file. */
+  setupFiles?: string[];
+  /** Optional compile-time constant replacements passed to `Bun.build`. */
+  define?: Record<string, string>;
+  /** Optional custom HTTP request handler invoked before returning 404 from the test server. */
+  fetch?: (
+    req: Request,
+  ) => Response | null | undefined | Promise<Response | null | undefined>;
+  /** Optional browser viewport size (defaults to `1280x720`). */
+  viewport?: { width: number; height: number };
   /** Optional Playwright Chromium launch options. */
   launchOptions?: LaunchOptions;
   /** Maximum parallel Chromium contexts (defaults to `clamp(4..12, floor(cpus / 2))`). */

@@ -21,6 +21,8 @@ export interface ITestRunResult {
 }
 
 const tests: ITestCase[] = [];
+const beforeAllHooks: Hook[] = [];
+const afterAllHooks: Hook[] = [];
 const suiteStack: { name: string; beforeEach: Hook[]; afterEach: Hook[] }[] = [
   { name: "", beforeEach: [], afterEach: [] },
 ];
@@ -79,6 +81,14 @@ function eachOverload<F extends (...args: never[]) => unknown>(
 export const describe = Object.assign(registerDescribe, {
   each: eachOverload<() => void>((label, run) => registerDescribe(label, run)),
 });
+
+export function beforeAll(fn: Hook): void {
+  beforeAllHooks.push(fn);
+}
+
+export function afterAll(fn: Hook): void {
+  afterAllHooks.push(fn);
+}
 
 export function beforeEach(fn: Hook): void {
   currentSuite().beforeEach.push(fn);
@@ -1301,49 +1311,55 @@ async function runAllTests(
   namePattern?: string,
 ): Promise<ITestRunResult[]> {
   const filter = namePattern ? new RegExp(namePattern, "i") : null;
+  const selected = filter ? tests.filter((t) => filter.test(t.name)) : tests;
+  if (selected.length === 0) return [];
   const results: ITestRunResult[] = [];
-  for (const t of tests) {
-    if (filter && !filter.test(t.name)) continue;
-    const start = performance.now();
-    currentFinishedHooks = [];
-    softErrors = [];
-    let skipped = false;
-    const ctx = {
-      skip: () => {
-        skipped = true;
-      },
-    };
-    try {
-      for (const h of t.beforeEach) await h();
-      await t.fn(ctx);
-      for (const h of [...currentFinishedHooks].reverse()) await h();
-      for (const h of [...t.afterEach].reverse()) await h();
-      await cleanup();
-      if (softErrors.length) throw new Error(softErrors.join("\n"));
-      results.push({
-        name: t.name,
-        ok: true,
-        skipped,
-        durationMs: performance.now() - start,
-      });
-    } catch (err) {
+  for (const h of beforeAllHooks) await h();
+  try {
+    for (const t of selected) {
+      const start = performance.now();
+      currentFinishedHooks = [];
+      softErrors = [];
+      let skipped = false;
+      const ctx = {
+        skip: () => {
+          skipped = true;
+        },
+      };
       try {
+        for (const h of t.beforeEach) await h();
+        await t.fn(ctx);
         for (const h of [...currentFinishedHooks].reverse()) await h();
         for (const h of [...t.afterEach].reverse()) await h();
         await cleanup();
-      } catch {
-        // Preserve the original test failure if cleanup also throws.
+        if (softErrors.length) throw new Error(softErrors.join("\n"));
+        results.push({
+          name: t.name,
+          ok: true,
+          skipped,
+          durationMs: performance.now() - start,
+        });
+      } catch (err) {
+        try {
+          for (const h of [...currentFinishedHooks].reverse()) await h();
+          for (const h of [...t.afterEach].reverse()) await h();
+          await cleanup();
+        } catch {
+          // Preserve the original test failure if cleanup also throws.
+        }
+        results.push({
+          name: t.name,
+          ok: false,
+          error:
+            err instanceof Error
+              ? `${err.message}\n${err.stack ?? ""}`
+              : String(err),
+          durationMs: performance.now() - start,
+        });
       }
-      results.push({
-        name: t.name,
-        ok: false,
-        error:
-          err instanceof Error
-            ? `${err.message}\n${err.stack ?? ""}`
-            : String(err),
-        durationMs: performance.now() - start,
-      });
     }
+  } finally {
+    for (const h of [...afterAllHooks].reverse()) await h();
   }
   return results;
 }
