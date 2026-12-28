@@ -5,9 +5,9 @@ import { runBrowserTests } from "./runner";
 
 interface IParsedCliArgs {
   configPath: string;
-  suite?: string;
+  suite?: string | undefined;
   coverage: boolean;
-  namePattern?: string;
+  namePattern?: string | undefined;
   excludes: string[];
   filters: string[];
   help: boolean;

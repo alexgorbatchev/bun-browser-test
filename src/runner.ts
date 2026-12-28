@@ -13,13 +13,13 @@ const PACKAGE_SRC_DIR = import.meta.dirname;
 const PACKAGE_NAME = "@alexgorbatchev/bun-browser-test";
 
 export interface IRunBrowserTestsOptions {
-  cwd?: string;
+  cwd?: string | undefined;
   config: IBrowserTestConfig;
-  suite?: string;
-  coverage?: boolean;
-  namePattern?: string;
-  excludes?: string[];
-  filters?: string[];
+  suite?: string | undefined;
+  coverage?: boolean | undefined;
+  namePattern?: string | undefined;
+  excludes?: string[] | undefined;
+  filters?: string[] | undefined;
 }
 
 export interface IBrowserTestCaseResult {

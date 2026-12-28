@@ -15,16 +15,20 @@ declare global {
 }
 
 export type LocatorStep =
-  | { type: "role"; role: string; options?: Record<string, unknown> }
+  | {
+      type: "role";
+      role: string;
+      options?: Record<string, unknown> | undefined;
+    }
   | {
       type: "text";
       text: string | { __re: string; flags: string };
-      options?: Record<string, unknown>;
+      options?: Record<string, unknown> | undefined;
     }
   | {
       type: "label";
       text: string | { __re: string; flags: string };
-      options?: Record<string, unknown>;
+      options?: Record<string, unknown> | undefined;
     }
   | { type: "testid"; id: string }
   | { type: "css"; selector: string }
