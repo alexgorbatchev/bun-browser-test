@@ -8,9 +8,14 @@ type InstalledClock = ReturnType<typeof FakeTimers.install>;
 
 type Hook = () => unknown | Promise<unknown>;
 
+export interface ITestContext {
+  skip: () => void;
+  annotate: (message: string) => Promise<void>;
+}
+
 interface ITestCase {
   name: string;
-  fn: (ctx: { skip: () => void }) => unknown | Promise<unknown>;
+  fn: (ctx: ITestContext) => unknown | Promise<unknown>;
   beforeEach: Hook[];
   afterEach: Hook[];
 }
@@ -116,6 +121,7 @@ export interface IAssert {
     value: T | null | undefined,
     message?: string,
   ): asserts value is T;
+  isTrue(value: unknown, message?: string): asserts value is true;
 }
 
 export const assert: IAssert = Object.assign(
@@ -141,12 +147,16 @@ export const assert: IAssert = Object.assign(
       if (value === null || value === undefined)
         throw new Error(message ?? "Assertion failed");
     },
+    isTrue(value: unknown, message?: string): asserts value is true {
+      if (value !== true)
+        throw new Error(message ?? `Expected ${String(value)} to be true`);
+    },
   },
 );
 
 function registerTest(
   name: string,
-  fn: (ctx: { skip: () => void }) => unknown | Promise<unknown>,
+  fn: (ctx: ITestContext) => unknown | Promise<unknown>,
   _timeout?: number,
 ): void {
   const s = currentSuite();
@@ -158,21 +168,50 @@ function registerTest(
   });
 }
 
+function formatCaseLabel(name: string, c: unknown): string {
+  let label = name.replace(/%[sdjo]/g, () => String(c));
+  if (c && typeof c === "object") {
+    label = label.replace(/\$([a-zA-Z0-9_]+)/g, (_, key: string) =>
+      key in (c as Record<string, unknown>)
+        ? String((c as Record<string, unknown>)[key])
+        : `$${key}`,
+    );
+  }
+  return label;
+}
+
 export const test = Object.assign(registerTest, {
   each: eachOverload<() => unknown | Promise<unknown>>((label, run) =>
     registerTest(label, run),
   ),
   for<T>(cases: readonly T[]) {
-    return (
+    function runFor(
       name: string,
-      fn: (arg: T, ctx: { skip: () => void }) => unknown | Promise<unknown>,
-      _timeout?: number,
-    ) => {
+      fn: (arg: T, ctx: ITestContext) => unknown | Promise<unknown>,
+      timeout?: number,
+    ): void;
+    function runFor(
+      name: string,
+      options: { timeout?: number },
+      fn: (arg: T, ctx: ITestContext) => unknown | Promise<unknown>,
+    ): void;
+    function runFor(
+      name: string,
+      fnOrOptions:
+        | ((arg: T, ctx: ITestContext) => unknown | Promise<unknown>)
+        | { timeout?: number },
+      maybeFn?:
+        ((arg: T, ctx: ITestContext) => unknown | Promise<unknown>) | number,
+    ): void {
+      const fn = typeof fnOrOptions === "function" ? fnOrOptions : maybeFn;
+      if (typeof fn !== "function")
+        throw new Error("test.for requires a test callback");
       for (const c of cases) {
-        const label = name.replace(/%[sdjo]/g, () => String(c));
+        const label = formatCaseLabel(name, c);
         registerTest(label, (ctx) => fn(c, ctx));
       }
-    };
+    }
+    return runFor;
   },
   skip(_name: string, _fn: () => unknown) {},
 });
@@ -320,6 +359,25 @@ function makeMatchers(
     },
     get rejects() {
       return {
+        async toMatchObject(expected: Record<string, unknown>) {
+          let threw = false;
+          let err: unknown;
+          try {
+            await (received as Promise<unknown>);
+          } catch (e) {
+            threw = true;
+            err = e;
+          }
+          if (!threw) {
+            check(false, () => "Expected promise to reject");
+            return;
+          }
+          check(
+            matchesSubset(err, expected),
+            () =>
+              `Expected rejection ${safeJson(err)} to match object ${safeJson(expected)}`,
+          );
+        },
         async toThrow(expected?: unknown) {
           let threw = false;
           let err: unknown;
@@ -1327,10 +1385,11 @@ async function runAllTests(
       currentFinishedHooks = [];
       softErrors = [];
       let skipped = false;
-      const ctx = {
+      const ctx: ITestContext = {
         skip: () => {
           skipped = true;
         },
+        annotate: async () => {},
       };
       try {
         for (const h of t.beforeEach) await h();
