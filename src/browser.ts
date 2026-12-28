@@ -204,7 +204,12 @@ export class Locator {
         nodes = nodes[step.index] ? [nodes[step.index]!] : [];
       } else if (step.type === "filter") {
         const opts = reviveMatcher(step.options) as
-          { hasText?: string | RegExp } | undefined;
+          | {
+              hasText?: string | RegExp;
+              has?: { __locator?: LocatorStep[] };
+              hasNot?: { __locator?: LocatorStep[] };
+            }
+          | undefined;
         if (opts?.hasText !== undefined) {
           const matcher = opts.hasText;
           nodes = nodes.filter((el) => {
@@ -213,6 +218,14 @@ export class Locator {
               ? text.includes(matcher)
               : matcher.test(text);
           });
+        }
+        if (opts?.has?.__locator) {
+          const sub = new Locator(opts.has.__locator);
+          nodes = nodes.filter((el) => sub.syncQueryAll(el).length > 0);
+        }
+        if (opts?.hasNot?.__locator) {
+          const sub = new Locator(opts.hasNot.__locator);
+          nodes = nodes.filter((el) => sub.syncQueryAll(el).length === 0);
         }
       } else {
         return [];
