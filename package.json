@@ -28,6 +28,8 @@
   "dependencies": {
     "@sinonjs/fake-timers": "^15.5.0",
     "@testing-library/dom": "^10.4.2",
+    "@types/istanbul-lib-coverage": "^2.0.6",
+    "@types/istanbul-lib-instrument": "^1.7.8",
     "dom-accessibility-api": "^0.6.3",
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-instrument": "^6.0.3",
@@ -53,7 +55,6 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/bun": "1.5.0",
-    "@types/istanbul-lib-coverage": "^2.0.6",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@types/sinonjs__fake-timers": "^15.0.1",
