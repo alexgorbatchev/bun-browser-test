@@ -75,18 +75,22 @@ function buildPwLocator(page: Page, steps: LocatorStep[]): PwLocator {
 }
 
 async function pressKeyboardSequence(page: Page, keys: string): Promise<void> {
-  const re = /\{([^}]+)\}|([^{]+)/g;
+  const re = /\{([^}]+)\}|\[([^\]]+)\]|([^{[ ]+| )/g;
   let match: RegExpExecArray | null;
   while ((match = re.exec(keys)) !== null) {
-    if (match[2]) {
-      await page.keyboard.type(match[2]);
-    } else if (match[1]) {
-      const token = match[1];
+    const token = match[1] ?? match[2];
+    if (token !== undefined) {
+      const repeatRelease = /^(.+)>(\d+)\/$/.exec(token);
       const repeatMatch = /^(.+)>(\d+)$/.exec(token);
-      if (repeatMatch) {
+      if (repeatRelease) {
+        const key = repeatRelease[1]!;
+        const count = Number(repeatRelease[2]);
+        for (let i = 0; i < count; i++) await page.keyboard.down(key);
+        await page.keyboard.up(key);
+      } else if (repeatMatch) {
+        const key = repeatMatch[1]!;
         const count = Number(repeatMatch[2]);
-        for (let i = 0; i < count; i++)
-          await page.keyboard.press(repeatMatch[1]!);
+        for (let i = 0; i < count; i++) await page.keyboard.press(key);
       } else if (token.endsWith(">")) {
         await page.keyboard.down(token.slice(0, -1));
       } else if (token.startsWith("/")) {
@@ -94,6 +98,8 @@ async function pressKeyboardSequence(page: Page, keys: string): Promise<void> {
       } else {
         await page.keyboard.press(token);
       }
+    } else if (match[3]) {
+      await page.keyboard.type(match[3]);
     }
   }
 }
