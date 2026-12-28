@@ -1,6 +1,9 @@
 import FakeTimers from "@sinonjs/fake-timers";
 import { computeAccessibleName } from "dom-accessibility-api";
 
+const realSetTimeout = globalThis.setTimeout.bind(globalThis);
+const realDateNow = Date.now.bind(Date);
+
 type InstalledClock = ReturnType<typeof FakeTimers.install>;
 
 type Hook = () => unknown | Promise<unknown>;
@@ -786,7 +789,7 @@ function makeElementMatchers(target: unknown, negated = false) {
       all: Element[],
     ) => { pass: boolean; msg: string },
   ) => {
-    const deadline = Date.now() + 10_000;
+    const deadline = realDateNow() + 10_000;
     for (;;) {
       const all = await resolveElements(target);
       const el = all[0] ?? (await resolveElement(target));
@@ -794,8 +797,8 @@ function makeElementMatchers(target: unknown, negated = false) {
       const ok = negated ? !pass : pass;
       if (ok) return;
       const lastMsg = negated ? `Expected NOT: ${msg}` : msg;
-      if (Date.now() >= deadline) throw new Error(lastMsg);
-      await new Promise((r) => setTimeout(r, 25));
+      if (realDateNow() >= deadline) throw new Error(lastMsg);
+      await new Promise((r) => realSetTimeout(r, 25));
     }
   };
   return {
@@ -1029,7 +1032,7 @@ function makePollMatchers(
   const wrap =
     (method: string) =>
     async (...args: unknown[]) => {
-      const deadline = Date.now() + timeout;
+      const deadline = realDateNow() + timeout;
       for (;;) {
         try {
           const val = await getter();
@@ -1040,8 +1043,8 @@ function makePollMatchers(
           m[method]!(...args);
           return;
         } catch (err) {
-          if (Date.now() >= deadline) throw err;
-          await new Promise((r) => setTimeout(r, interval));
+          if (realDateNow() >= deadline) throw err;
+          await new Promise((r) => realSetTimeout(r, interval));
         }
       }
     };
@@ -1294,13 +1297,13 @@ export const vi = {
     fn: () => T | Promise<T>,
     opts?: { timeout?: number; interval?: number },
   ): Promise<T> {
-    const deadline = Date.now() + (opts?.timeout ?? 5000);
+    const deadline = realDateNow() + (opts?.timeout ?? 5000);
     for (;;) {
       try {
         return await fn();
       } catch (err) {
-        if (Date.now() >= deadline) throw err;
-        await new Promise((r) => setTimeout(r, opts?.interval ?? 25));
+        if (realDateNow() >= deadline) throw err;
+        await new Promise((r) => realSetTimeout(r, opts?.interval ?? 25));
       }
     }
   },

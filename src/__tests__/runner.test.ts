@@ -67,7 +67,7 @@ export function Counter() {
       );
       await Bun.write(
         join(root, "src/__tests__/Counter.test.tsx"),
-        `import { describe, expect, test } from "@alexgorbatchev/bun-browser-test/runtime";
+        `import { describe, expect, test, vi } from "@alexgorbatchev/bun-browser-test/runtime";
 import { commands, page, userEvent } from "@alexgorbatchev/bun-browser-test/browser";
 import { render } from "@alexgorbatchev/bun-browser-test/react";
 import { Counter } from "../Counter.tsx";
@@ -86,6 +86,19 @@ describe("Counter", () => {
   test("invokes custom Playwright command", async () => {
     const result = await (commands as Record<string, (...args: unknown[]) => Promise<unknown>>).echo("hello");
     expect(result).toBe("echo:hello");
+  });
+
+  test("expect.poll resolves under vi.useFakeTimers", async () => {
+    vi.useFakeTimers();
+    try {
+      let ready = false;
+      Promise.resolve().then(() => {
+        ready = true;
+      });
+      await expect.poll(() => ready).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 `,
@@ -119,7 +132,7 @@ describe("Counter", () => {
         coverage: true,
       });
       expect(summary.failed).toBe(0);
-      expect(summary.passed).toBe(2);
+      expect(summary.passed).toBe(3);
       expect(summary.files).toBe(1);
       expect(summary.coverageFailures).toEqual([]);
 
