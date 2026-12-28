@@ -417,6 +417,7 @@ export async function runBrowserTests(
         ? "reduce"
         : "no-preference",
     });
+    context.setDefaultTimeout(30_000);
     const page = await context.newPage();
     let cdpSession: Awaited<ReturnType<typeof context.newCDPSession>> | null =
       null;

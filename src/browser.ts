@@ -290,13 +290,20 @@ export const page = {
   },
 };
 
+const realRaf =
+  typeof requestAnimationFrame === "function"
+    ? requestAnimationFrame.bind(globalThis)
+    : (cb: FrameRequestCallback) => setTimeout(cb, 0);
+
 export const userEvent = {
   click: async (
     target: Locator | Element,
     options?: Record<string, unknown>,
   ) => {
     await window.__bunRpc("locatorClick", toSteps(target), options);
-    await new Promise((r) => requestAnimationFrame(r));
+    await new Promise<void>((r) => {
+      realRaf(() => r());
+    });
   },
   dblClick: async (
     target: Locator | Element,
