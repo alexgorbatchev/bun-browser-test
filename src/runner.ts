@@ -68,8 +68,17 @@ function buildPwLocator(page: Page, steps: LocatorStep[]): PwLocator {
     else if (step.type === "nth") loc = (loc as PwLocator).nth(step.index);
     else if (step.type === "first") loc = (loc as PwLocator).first();
     else if (step.type === "last") loc = (loc as PwLocator).last();
-    else if (step.type === "filter")
-      loc = (loc as PwLocator).filter(revive(step.options) as never);
+    else if (step.type === "filter") {
+      const opts = revive(step.options) as Record<string, unknown>;
+      const filterOpts: Record<string, unknown> = { ...opts };
+      for (const key of ["has", "hasNot"] as const) {
+        const val = opts[key] as { __locator?: LocatorStep[] } | undefined;
+        if (val && typeof val === "object" && Array.isArray(val.__locator)) {
+          filterOpts[key] = buildPwLocator(page, val.__locator);
+        }
+      }
+      loc = (loc as PwLocator).filter(filterOpts as never);
+    }
   }
   return loc as PwLocator;
 }
@@ -90,7 +99,7 @@ async function pressKeyboardSequence(page: Page, keys: string): Promise<void> {
       } else if (repeatMatch) {
         const key = repeatMatch[1]!;
         const count = Number(repeatMatch[2]);
-        for (let i = 0; i < count; i++) await page.keyboard.press(key);
+        for (let i = 0; i < count; i++) await page.keyboard.down(key);
       } else if (token.endsWith(">")) {
         await page.keyboard.down(token.slice(0, -1));
       } else if (token.startsWith("/")) {

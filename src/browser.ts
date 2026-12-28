@@ -39,6 +39,7 @@ export type LocatorStep =
 
 function serializeMatcher(v: unknown): unknown {
   if (v instanceof RegExp) return { __re: v.source, flags: v.flags };
+  if (v instanceof Locator) return { __locator: v.steps };
   if (v && typeof v === "object" && !Array.isArray(v)) {
     const out: Record<string, unknown> = {};
     for (const [k, val] of Object.entries(v)) out[k] = serializeMatcher(val);
