@@ -1256,11 +1256,14 @@ export const vi = {
     }
     stubbedGlobals.clear();
   },
-  useFakeTimers(config?: { now?: number | Date }) {
+  useFakeTimers(config?: {
+    now?: number | Date;
+    toFake?: FakeTimers.FakeMethod[];
+  }) {
     if (fakeClock) fakeClock.uninstall();
     fakeClock = FakeTimers.install({
-      now: config?.now ?? Date.now(),
-      toFake: [
+      now: config?.now ?? realDateNow(),
+      toFake: config?.toFake ?? [
         "setTimeout",
         "clearTimeout",
         "setInterval",
