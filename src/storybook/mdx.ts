@@ -1,3 +1,4 @@
+import rehypeSlug from "rehype-slug";
 import type { Builder } from "storybook/internal/types";
 
 type BuilderOptions = Parameters<Builder<Bun.BuildConfig>["getConfig"]>[0];
@@ -22,6 +23,7 @@ export async function storybookMdxPlugin(
   const loader: MdxLoader = await import(loaderPath);
   const options = await presets.apply("mdxLoaderOptions", {
     mdxCompileOptions: {
+      rehypePlugins: [rehypeSlug],
       providerImportSource: Bun.resolveSync(
         "@storybook/addon-docs/mdx-react-shim",
         projectDirectory,

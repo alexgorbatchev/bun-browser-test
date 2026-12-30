@@ -84,6 +84,12 @@ test("builds Storybook's manager and runs the styled React story through it", as
         .frameLocator("#storybook-preview-iframe")
         .getByRole("heading", { name: "Fixture documentation" })
         .waitFor({ timeout: 6000 });
+      const permalink = page
+        .frameLocator("#storybook-preview-iframe")
+        .getByRole("heading", { name: /Linked section/ })
+        .getByRole("link", { name: "Copy heading URL to address bar" });
+      await permalink.waitFor();
+      expect(await permalink.getAttribute("href")).toBe("#linked-section");
     } finally {
       await browser.close();
     }
