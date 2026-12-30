@@ -9,6 +9,21 @@ bun add -d "@alexgorbatchev/bun-browser-test@github:alexgorbatchev/bun-browser-t
 bun run playwright install chromium
 ```
 
+## Storybook React previews
+
+Install `storybook@11.1.0` and `@storybook/react@11.1.0` in the project that uses the preview. For Tailwind 4, also install `@tailwindcss/postcss`.
+
+```ts
+// .storybook/main.ts
+import { defineStorybookConfig } from "@alexgorbatchev/bun-browser-test/storybook";
+
+export default defineStorybookConfig({
+  stories: ["../src/**/*.stories.tsx"],
+});
+```
+
+Use `bun --bun run storybook dev` for the manager and live preview. Use `bun --bun run storybook build` to create a static site. Story browser tests can use the same preview, and `bunFinal` can customize its Bun build configuration. When TypeScript 7 prop documentation fails under Bun, set `typescript.docgenSpecifier` to a project-local TypeScript 6 alias.
+
 ## Quick Start
 
 Create `browser-test.config.ts`:

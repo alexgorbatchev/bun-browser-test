@@ -14,7 +14,9 @@
     "src/*.ts",
     "src/*.d.ts",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "src/storybook/*.ts",
+    "src/storybook/preview.js"
   ],
   "type": "module",
   "exports": {
@@ -23,7 +25,10 @@
     "./browser": "./src/browser.ts",
     "./react": "./src/react.ts",
     "./commands": "./src/commands.ts",
-    "./assets": "./src/assets.d.ts"
+    "./assets": "./src/assets.d.ts",
+    "./storybook": "./src/storybook/preset.ts",
+    "./storybook/preset": "./src/storybook/preset.ts",
+    "./storybook/builder": "./src/storybook/builder.ts"
   },
   "dependencies": {
     "@sinonjs/fake-timers": "^15.5.0",
@@ -39,7 +44,9 @@
     "@tailwindcss/postcss": "^4.0.0",
     "playwright": "1.66.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "storybook": "~11.1.0",
+    "@storybook/react": "~11.1.0"
   },
   "peerDependenciesMeta": {
     "@tailwindcss/postcss": {
@@ -50,9 +57,16 @@
     },
     "react-dom": {
       "optional": true
+    },
+    "storybook": {
+      "optional": true
+    },
+    "@storybook/react": {
+      "optional": true
     }
   },
   "devDependencies": {
+    "@storybook/react": "11.1.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/bun": "1.5.0",
     "@types/react": "^19.2.14",
@@ -61,6 +75,7 @@
     "playwright": "1.66.1",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
+    "storybook": "11.1.0",
     "tailwindcss": "^4.3.5",
     "ts-unused": "github:alexgorbatchev/ts-unused#a1a920fc1ba8cdc77656dc187b84445ca8e392fb",
     "typescript": "^7.1.2"
