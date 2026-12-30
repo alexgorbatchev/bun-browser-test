@@ -7,6 +7,7 @@ import postcss, { type AcceptedPlugin } from "postcss";
 import { getInterpretedFile } from "storybook/internal/common";
 import type { Builder } from "storybook/internal/types";
 import { storybookMdxPlugin } from "./mdx";
+import type { BunStorybookDevOptions } from "./preset";
 
 type BuilderOptions = Parameters<Builder<Bun.BuildConfig>["getConfig"]>[0];
 type Hook<Method extends "build" | "start"> = Builder<Bun.BuildConfig>[Method];
@@ -148,7 +149,7 @@ export const getConfig: Builder<Bun.BuildConfig>["getConfig"] = async (
 
 async function compile(
   options: BuilderOptions,
-  isDev: boolean,
+  dev?: { assetPrefix: string; reloadOnRebuild: boolean },
 ): Promise<Map<string, Blob>> {
   const [config, head, body, core, security, extraAssets] = await Promise.all([
     getConfig(options),
@@ -158,9 +159,15 @@ async function compile(
     options.presets.apply("security"),
     options.presets.apply<Record<string, Blob>>("bunAssets", {}),
   ]);
-  const result = await Bun.build(config);
-  if (!result.success)
-    throw new AggregateError(result.logs, "Storybook preview build failed");
+  const result = await Bun.build({ ...config, throw: false });
+  if (!result.success) {
+    const messages = result.logs.map((log) => log.message).join("\n");
+    throw new AggregateError(
+      result.logs,
+      "Storybook preview build failed:\n" + messages,
+    );
+  }
+  const assetPrefix = dev?.assetPrefix || "./";
   const assets = new Map(
     result.outputs.map((output) => [output.path.replace(/^\.?\//, ""), output]),
   );
@@ -173,7 +180,7 @@ async function compile(
   const globals = {
     FEATURES: options.features ?? {},
     CONFIG_TYPE: options.configType,
-    CHANNEL_OPTIONS: isDev ? core?.channelOptions : undefined,
+    CHANNEL_OPTIONS: dev ? core?.channelOptions : undefined,
     INSECURE_IFRAME_MESSAGING: security?.insecureIframeMessaging,
     STORYBOOK_RENDERER: "@storybook/react",
   };
@@ -182,12 +189,12 @@ async function compile(
 <title>Storybook</title>
 <script>Object.assign(globalThis, ${scriptValue(globals)});</script>
 ${head}
-${css.map((file) => `<link rel="stylesheet" href="./${basename(file.path)}">`).join("\n")}
+${css.map((file) => `<link rel="stylesheet" href="${assetPrefix}${basename(file.path)}">`).join("\n")}
 </head><body>
 <div id="storybook-root"></div><div id="storybook-docs"></div>
 ${body}
-${scripts.map((file) => `<script type="module" src="./${basename(file.path)}"></script>`).join("\n")}
-${isDev ? `<script>new EventSource("./${RELOAD_PATH.slice(1)}").onmessage = () => location.reload();</script>` : ""}
+${scripts.map((file) => `<script type="module" src="${assetPrefix}${basename(file.path)}"></script>`).join("\n")}
+${dev?.reloadOnRebuild ? `<script>new EventSource("./${RELOAD_PATH.slice(1)}").onmessage = () => location.reload();</script>` : ""}
 </body></html>`;
   const files = new Map<string, Blob>(assets);
   for (const [path, asset] of Object.entries(extraAssets)) {
@@ -211,7 +218,7 @@ export const build: Hook<"build"> = async ({ options }) => {
   const { outputDir } = options;
   if (!outputDir)
     throw new Error("Storybook did not provide an output directory");
-  const assets = await compile(options, false);
+  const assets = await compile(options);
   await Promise.all(
     [...assets].map(async ([path, asset]) => {
       const outputPath = join(outputDir, path);
@@ -226,8 +233,26 @@ export const bail: Builder<Bun.BuildConfig>["bail"] = async () => {
   stopDevelopment = undefined;
 };
 
-export const start: Hook<"start"> = async ({ options, router, startTime }) => {
-  let assets = await compile(options, true);
+export const start: Hook<"start"> = async ({
+  options,
+  router,
+  server,
+  startTime,
+}) => {
+  const devOptions = await options.presets.apply<BunStorybookDevOptions>(
+    "bunDev",
+    {},
+  );
+  const address = server.address();
+  const port =
+    typeof address === "object" && address ? address.port : options.port;
+  const dev = {
+    assetPrefix: devOptions.isolateAssetsByPort
+      ? "/__storybook/" + port + "/"
+      : "",
+    reloadOnRebuild: devOptions.reloadOnRebuild ?? true,
+  };
+  let assets = await compile(options, dev);
   await options.presets.apply("bunDevMiddleware", router);
   const clients = new Set<ServerResponse>();
   let pendingBuild: ReturnType<typeof setTimeout> | undefined;
@@ -241,7 +266,7 @@ export const start: Hook<"start"> = async ({ options, router, startTime }) => {
     }
     isBuilding = true;
     try {
-      assets = await compile(options, true);
+      assets = await compile(options, dev);
       for (const client of clients) client.write("data: reload\n\n");
     } catch (error) {
       console.error(error);
@@ -279,10 +304,18 @@ export const start: Hook<"start"> = async ({ options, router, startTime }) => {
     response.on("close", () => clients.delete(response));
   });
   router.get(/^\/.+$/, async (request, response, next) => {
-    const path = new URL(request.url ?? "/", "http://localhost").pathname.slice(
-      1,
-    );
-    const asset = assets.get(path);
+    const path = new URL(request.url ?? "/", "http://localhost").pathname;
+    const filename =
+      dev.assetPrefix && path.startsWith(dev.assetPrefix)
+        ? path.slice(dev.assetPrefix.length)
+        : path.slice(1);
+    if (
+      dev.assetPrefix &&
+      path === "/" + filename &&
+      filename.startsWith("__bun_storybook-")
+    )
+      return next();
+    const asset = assets.get(filename);
     if (!asset) return next();
     response.setHeader("Content-Type", asset.type);
     response.setHeader("Cache-Control", "no-store");

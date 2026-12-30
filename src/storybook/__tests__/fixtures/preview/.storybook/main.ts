@@ -5,6 +5,7 @@ export default defineStorybookConfig({
   addons: ["@storybook/addon-docs"],
   core: { disableTelemetry: true },
   features: { docgenServer: false },
+  bunDev: { isolateAssetsByPort: true, reloadOnRebuild: false },
   bunAssets: (assets) => ({
     ...assets,
     "fixture-worker.js": new Blob(["self.postMessage('fixture');"], {

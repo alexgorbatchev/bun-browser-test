@@ -91,3 +91,71 @@ test("builds Storybook's manager and runs the styled React story through it", as
     await server.stop(true);
   }
 }, 15000);
+
+test("isolates development assets by port and leaves automatic reload off when requested", async () => {
+  const reservation = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: () => new Response(),
+  });
+  const { port, url } = reservation;
+  await reservation.stop(true);
+  const process = Bun.spawn(
+    [
+      Bun.argv[0]!,
+      "--bun",
+      "run",
+      "storybook",
+      "dev",
+      "--ci",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(port),
+      "--exact-port",
+    ],
+    { cwd: fixtureDirectory, stdout: "pipe", stderr: "pipe" },
+  );
+  const output = Promise.all([
+    new Response(process.stdout).text(),
+    new Response(process.stderr).text(),
+  ]);
+  try {
+    const endpoint = new URL("iframe.html", url);
+    let iframe = "";
+    const deadline = Date.now() + 8_000;
+    while (Date.now() < deadline && process.exitCode === null) {
+      const response = await fetch(endpoint).catch(() => undefined);
+      if (response?.ok) {
+        iframe = await response.text();
+        if (iframe.includes("__bun_storybook-")) break;
+      }
+      await Bun.sleep(200);
+    }
+    const script = iframe.match(/src="([^"]+__bun_storybook[^"]+\.js)"/)?.[1];
+    expect(script).toStartWith(`/__storybook/${port}/`);
+    expect(iframe).not.toContain("EventSource");
+    const asset = await fetch(new URL(script!, url));
+    expect(asset.headers.get("Cache-Control")).toBe("no-store");
+    expect(asset.headers.get("Content-Type")).toContain("javascript");
+    const rootAsset = await fetch(new URL(script!.split("/").pop()!, url));
+    expect(rootAsset.status).toBe(404);
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage();
+      await page.goto(new URL("?path=/story/fixture-counter--count", url).href);
+      await page
+        .frameLocator("#storybook-preview-iframe")
+        .getByRole("button", { name: "Count 1" })
+        .waitFor();
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    process.kill("SIGTERM");
+    await process.exited;
+    if (process.exitCode !== 0 && process.signalCode !== "SIGTERM") {
+      console.error((await output).join("\n"));
+    }
+  }
+}, 15_000);

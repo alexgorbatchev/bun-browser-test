@@ -2,6 +2,11 @@ import type { Builder, StorybookConfig } from "storybook/internal/types";
 
 type DevRouter = Parameters<Builder<Bun.BuildConfig>["start"]>[0]["router"];
 
+export interface BunStorybookDevOptions {
+  isolateAssetsByPort?: boolean;
+  reloadOnRebuild?: boolean;
+}
+
 export type BunStorybookConfig = Omit<StorybookConfig, "framework"> & {
   bunFinal?: (
     config: Bun.BuildConfig,
@@ -9,6 +14,7 @@ export type BunStorybookConfig = Omit<StorybookConfig, "framework"> & {
   bunAssets?: (
     assets: Record<string, Blob>,
   ) => Record<string, Blob> | Promise<Record<string, Blob>>;
+  bunDev?: BunStorybookDevOptions;
   bunDevMiddleware?: (router: DevRouter) => void | Promise<void>;
 };
 
