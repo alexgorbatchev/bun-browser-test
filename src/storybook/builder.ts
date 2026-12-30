@@ -11,7 +11,7 @@ type BuilderOptions = Parameters<Builder<Bun.BuildConfig>["getConfig"]>[0];
 type Hook<Method extends "build" | "start"> = Builder<Bun.BuildConfig>[Method];
 
 const ENTRY = join(import.meta.dir, "preview.js");
-const RELOAD_PATH = "/__bun_storybook/reload";
+const RELOAD_PATH = "/__bun_storybook-reload";
 const IGNORED_DIRECTORY =
   /(?:^|\/)(?:node_modules|storybook-static|dist|coverage|\.git|\.tmp|\.cache|\.state|\.workspaces)(?:\/|$)/;
 let stopDevelopment: (() => void) | undefined;
@@ -107,9 +107,9 @@ export const getConfig: Builder<Bun.BuildConfig>["getConfig"] = async (
     minify: options.configType === "PRODUCTION",
     sourcemap: options.configType === "PRODUCTION" ? "none" : "linked",
     naming: {
-      entry: "__bun_storybook/preview-[hash].[ext]",
-      chunk: "__bun_storybook/chunk-[hash].[ext]",
-      asset: "__bun_storybook/asset-[hash].[ext]",
+      entry: "__bun_storybook-preview-[hash].[ext]",
+      chunk: "__bun_storybook-chunk-[hash].[ext]",
+      asset: "__bun_storybook-asset-[hash].[ext]",
     },
     jsx: { runtime: "automatic" },
     define: Object.fromEntries(
@@ -156,9 +156,10 @@ async function compile(
   const assets = new Map(
     result.outputs.map((output) => [output.path.replace(/^\.?\//, ""), output]),
   );
-  const prefix = "__bun_storybook/";
   const scripts = result.outputs.filter(
-    ({ path }) => path.endsWith(".js") && basename(path).startsWith("preview-"),
+    ({ path }) =>
+      path.endsWith(".js") &&
+      basename(path).startsWith("__bun_storybook-preview-"),
   );
   const css = result.outputs.filter(({ path }) => path.endsWith(".css"));
   const html = `<!doctype html>
@@ -166,11 +167,11 @@ async function compile(
 <title>Storybook</title>
 <script>globalThis.FEATURES = ${scriptValue(options.features ?? {})}; globalThis.CONFIG_TYPE = ${scriptValue(options.configType)};</script>
 ${head}
-${css.map((file) => `<link rel="stylesheet" href="./${prefix}${basename(file.path)}">`).join("\n")}
+${css.map((file) => `<link rel="stylesheet" href="./${basename(file.path)}">`).join("\n")}
 </head><body>
 <div id="storybook-root"></div><div id="storybook-docs"></div>
 ${body}
-${scripts.map((file) => `<script type="module" src="./${prefix}${basename(file.path)}"></script>`).join("\n")}
+${scripts.map((file) => `<script type="module" src="./${basename(file.path)}"></script>`).join("\n")}
 ${isDev ? `<script>new EventSource("./${RELOAD_PATH.slice(1)}").onmessage = () => location.reload();</script>` : ""}
 </body></html>`;
   const files = new Map<string, Blob>(assets);
@@ -252,7 +253,7 @@ export const start: Hook<"start"> = async ({ options, router, startTime }) => {
     response.on("close", () => clients.delete(response));
   });
   router.get(
-    /^\/(?:iframe\.html|__bun_storybook\/.+)$/,
+    /^\/(?:iframe\.html|__bun_storybook-.+)$/,
     async (request, response, next) => {
       const path = new URL(
         request.url ?? "/",

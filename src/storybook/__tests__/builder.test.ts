@@ -65,6 +65,13 @@ test("builds Storybook's manager and runs the styled React story through it", as
         .frameLocator("#storybook-preview-iframe")
         .getByRole("button", { name: "Count 1" });
       await button.waitFor({ timeout: 6000 });
+      const iconWidth = await button.locator("img").evaluate(async (icon) => {
+        if (!(icon instanceof HTMLImageElement))
+          throw new Error("Expected an image");
+        await icon.decode();
+        return icon.naturalWidth;
+      });
+      expect(iconWidth).toBe(8);
       expect(
         await button.evaluate((element) => getComputedStyle(element).display),
       ).toBe("flex");

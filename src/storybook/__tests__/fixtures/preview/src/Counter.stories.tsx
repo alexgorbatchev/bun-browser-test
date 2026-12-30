@@ -1,11 +1,13 @@
 import type { StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
+import icon from "./icon.svg" with { type: "file" };
 
 function Counter() {
   const [count, setCount] = useState(0);
   return (
     <button className="flex" onClick={() => setCount(count + 1)}>
+      <img src={icon} alt="" />
       Count {count}
     </button>
   );
