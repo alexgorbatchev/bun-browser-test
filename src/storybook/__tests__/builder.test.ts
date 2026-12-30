@@ -75,6 +75,15 @@ test("builds Storybook's manager and runs the styled React story through it", as
       expect(
         await button.evaluate((element) => getComputedStyle(element).display),
       ).toBe("flex");
+      const worker = await fetch(new URL("fixture-worker.js", server.url));
+      expect(await worker.text()).toBe("self.postMessage('fixture');");
+      await page.goto(
+        new URL("?path=/docs/fixture-guide--docs", server.url).href,
+      );
+      await page
+        .frameLocator("#storybook-preview-iframe")
+        .getByRole("heading", { name: "Fixture documentation" })
+        .waitFor({ timeout: 6000 });
     } finally {
       await browser.close();
     }

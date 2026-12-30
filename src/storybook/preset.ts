@@ -1,9 +1,15 @@
-import type { StorybookConfig } from "storybook/internal/types";
+import type { Builder, StorybookConfig } from "storybook/internal/types";
+
+type DevRouter = Parameters<Builder<Bun.BuildConfig>["start"]>[0]["router"];
 
 export type BunStorybookConfig = Omit<StorybookConfig, "framework"> & {
   bunFinal?: (
     config: Bun.BuildConfig,
   ) => Bun.BuildConfig | Promise<Bun.BuildConfig>;
+  bunAssets?: (
+    assets: Record<string, Blob>,
+  ) => Record<string, Blob> | Promise<Record<string, Blob>>;
+  bunDevMiddleware?: (router: DevRouter) => void | Promise<void>;
 };
 
 export function defineStorybookConfig(

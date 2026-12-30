@@ -1,8 +1,14 @@
 import { defineStorybookConfig } from "../../../../preset";
 
 export default defineStorybookConfig({
-  stories: ["../src/*.stories.tsx"],
+  stories: ["../src/*.stories.tsx", "../src/*.mdx"],
+  addons: ["@storybook/addon-docs"],
   core: { disableTelemetry: true },
   features: { docgenServer: false },
-  typescript: { reactDocgen: false },
+  bunAssets: (assets) => ({
+    ...assets,
+    "fixture-worker.js": new Blob(["self.postMessage('fixture');"], {
+      type: "text/javascript",
+    }),
+  }),
 });

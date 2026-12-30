@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import postcss, { type AcceptedPlugin } from "postcss";
 import { getInterpretedFile } from "storybook/internal/common";
 import type { Builder } from "storybook/internal/types";
+import { storybookMdxPlugin } from "./mdx";
 
 type BuilderOptions = Parameters<Builder<Bun.BuildConfig>["getConfig"]>[0];
 type Hook<Method extends "build" | "start"> = Builder<Bun.BuildConfig>[Method];
@@ -66,6 +67,9 @@ export const getConfig: Builder<Bun.BuildConfig>["getConfig"] = async (
   const imports = [
     ...new Set(Object.values(entries).map(({ importPath }) => importPath)),
   ];
+  const extraPlugins = imports.some((path) => path.endsWith(".mdx"))
+    ? [await storybookMdxPlugin(projectDirectory, presets)]
+    : [];
   const localPreview = getInterpretedFile(join(options.configDir, "preview"));
   const annotations = [
     ...new Set([...presetAnnotations, ...(localPreview ? [localPreview] : [])]),
@@ -119,6 +123,7 @@ export const getConfig: Builder<Bun.BuildConfig>["getConfig"] = async (
       ]),
     ),
     plugins: [
+      ...extraPlugins,
       {
         name: "storybook-preview",
         setup(builder) {
@@ -145,12 +150,13 @@ async function compile(
   options: BuilderOptions,
   isDev: boolean,
 ): Promise<Map<string, Blob>> {
-  const [config, head, body, core, security] = await Promise.all([
+  const [config, head, body, core, security, extraAssets] = await Promise.all([
     getConfig(options),
     options.presets.apply("previewHead", "", options),
     options.presets.apply("previewBody", "", options),
     options.presets.apply("core"),
     options.presets.apply("security"),
+    options.presets.apply<Record<string, Blob>>("bunAssets", {}),
   ]);
   const result = await Bun.build(config);
   if (!result.success)
@@ -184,6 +190,16 @@ ${scripts.map((file) => `<script type="module" src="./${basename(file.path)}"></
 ${isDev ? `<script>new EventSource("./${RELOAD_PATH.slice(1)}").onmessage = () => location.reload();</script>` : ""}
 </body></html>`;
   const files = new Map<string, Blob>(assets);
+  for (const [path, asset] of Object.entries(extraAssets)) {
+    if (
+      path.startsWith("/") ||
+      path.split("/").includes("..") ||
+      files.has(path) ||
+      path === "iframe.html"
+    )
+      throw new Error(`Invalid or duplicate Storybook asset path: ${path}`);
+    files.set(path, asset);
+  }
   files.set(
     "iframe.html",
     new Blob([html], { type: "text/html; charset=utf-8" }),
@@ -212,6 +228,7 @@ export const bail: Builder<Bun.BuildConfig>["bail"] = async () => {
 
 export const start: Hook<"start"> = async ({ options, router, startTime }) => {
   let assets = await compile(options, true);
+  await options.presets.apply("bunDevMiddleware", router);
   const clients = new Set<ServerResponse>();
   let pendingBuild: ReturnType<typeof setTimeout> | undefined;
   let isBuilding = false;
@@ -261,19 +278,15 @@ export const start: Hook<"start"> = async ({ options, router, startTime }) => {
     clients.add(response);
     response.on("close", () => clients.delete(response));
   });
-  router.get(
-    /^\/(?:iframe\.html|__bun_storybook-.+)$/,
-    async (request, response, next) => {
-      const path = new URL(
-        request.url ?? "/",
-        "http://localhost",
-      ).pathname.slice(1);
-      const asset = assets.get(path);
-      if (!asset) return next();
-      response.setHeader("Content-Type", asset.type);
-      response.setHeader("Cache-Control", "no-store");
-      response.end(Buffer.from(await asset.arrayBuffer()));
-    },
-  );
+  router.get(/^\/.+$/, async (request, response, next) => {
+    const path = new URL(request.url ?? "/", "http://localhost").pathname.slice(
+      1,
+    );
+    const asset = assets.get(path);
+    if (!asset) return next();
+    response.setHeader("Content-Type", asset.type);
+    response.setHeader("Cache-Control", "no-store");
+    response.end(Buffer.from(await asset.arrayBuffer()));
+  });
   return { bail, totalTime: process.hrtime(startTime) };
 };
