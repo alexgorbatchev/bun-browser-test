@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, realpath } from "node:fs/promises";
 import { availableParallelism } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 import { createCoverageMap, type CoverageMapData } from "istanbul-lib-coverage";
@@ -165,7 +165,7 @@ function resolveSuite(
 export async function runBrowserTests(
   options: IRunBrowserTestsOptions,
 ): Promise<IBrowserTestRunSummary> {
-  const cwd = resolve(options.cwd ?? process.cwd());
+  const cwd = await realpath(options.cwd ?? process.cwd());
   const { name: suiteName, suite } = resolveSuite(
     options.config,
     options.suite,

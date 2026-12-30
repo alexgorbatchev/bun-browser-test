@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { main, parseCliArgs } from "../cli";
@@ -41,8 +41,12 @@ describe("parseCliArgs", () => {
 
 describe("runBrowserTests", () => {
   test("runs React tests, Tailwind CSS, custom Playwright commands, and Istanbul coverage", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bun-browser-test-"));
+    const scratch = await mkdtemp(join(tmpdir(), "bun-browser-test-"));
+    const root = join(await realpath(scratch), "project");
+    const linkedRoot = join(scratch, "linked-project");
     try {
+      await mkdir(root);
+      await symlink(root, linkedRoot, "dir");
       await symlink(
         resolve(import.meta.dirname, "../../node_modules"),
         join(root, "node_modules"),
@@ -127,7 +131,7 @@ describe("Counter", () => {
       });
 
       const summary = await runBrowserTests({
-        cwd: root,
+        cwd: linkedRoot,
         config,
         coverage: true,
       });
@@ -142,14 +146,14 @@ describe("Counter", () => {
       expect(Object.keys(covJson)).toContain(join(root, "src/Counter.tsx"));
 
       const filtered = await runBrowserTests({
-        cwd: root,
+        cwd: linkedRoot,
         config,
         namePattern: "custom Playwright",
       });
       expect(filtered.passed).toBe(1);
       expect(filtered.failed).toBe(0);
     } finally {
-      await rm(root, { recursive: true, force: true });
+      await rm(scratch, { recursive: true, force: true });
     }
   }, 60_000);
 
