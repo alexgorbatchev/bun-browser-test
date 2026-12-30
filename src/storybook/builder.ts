@@ -75,13 +75,10 @@ export const getConfig: Builder<Bun.BuildConfig>["getConfig"] = async (
   const annotations = [
     ...new Set([...presetAnnotations, ...(localPreview ? [localPreview] : [])]),
   ];
-  const preview = annotations.map(
-    (annotation, index) =>
-      `import * as annotation${index} from ${scriptValue(resolveAnnotation(annotation, projectDirectory))};`,
+  const previewImports = annotations.map(
+    (annotation) =>
+      `import(${scriptValue(resolveAnnotation(annotation, projectDirectory))})`,
   );
-  const annotationList = annotations
-    .map((_, index) => `annotation${index}`)
-    .join(", ");
   const moduleMap = imports.map(
     (importPath) =>
       `[${scriptValue(importPath)}, () => import(${scriptValue(resolve(importPath))})]`,
@@ -89,7 +86,7 @@ export const getConfig: Builder<Bun.BuildConfig>["getConfig"] = async (
   const index = `
     import { createBrowserChannel, setChannel } from "storybook/internal/channels";
     import { composeConfigs, PreviewWeb } from "storybook/internal/preview-api";
-    ${preview.join("\n")}
+    const annotations = await Promise.all([${previewImports.join(",")}]);
     const stories = new Map([${moduleMap.join(",")}]);
     const channel = createBrowserChannel({ page: "preview" });
     setChannel(channel);
@@ -100,7 +97,7 @@ export const getConfig: Builder<Bun.BuildConfig>["getConfig"] = async (
         if (!load) throw new Error("Story file is missing from the Bun bundle: " + path);
         return load();
       },
-      () => composeConfigs([${annotationList}]),
+      () => composeConfigs(annotations),
     );
   `;
   const buildConfig: Bun.BuildConfig = {
