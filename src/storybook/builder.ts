@@ -145,10 +145,12 @@ async function compile(
   options: BuilderOptions,
   isDev: boolean,
 ): Promise<Map<string, Blob>> {
-  const [config, head, body] = await Promise.all([
+  const [config, head, body, core, security] = await Promise.all([
     getConfig(options),
     options.presets.apply("previewHead", "", options),
     options.presets.apply("previewBody", "", options),
+    options.presets.apply("core"),
+    options.presets.apply("security"),
   ]);
   const result = await Bun.build(config);
   if (!result.success)
@@ -162,10 +164,17 @@ async function compile(
       basename(path).startsWith("__bun_storybook-preview-"),
   );
   const css = result.outputs.filter(({ path }) => path.endsWith(".css"));
+  const globals = {
+    FEATURES: options.features ?? {},
+    CONFIG_TYPE: options.configType,
+    CHANNEL_OPTIONS: isDev ? core?.channelOptions : undefined,
+    INSECURE_IFRAME_MESSAGING: security?.insecureIframeMessaging,
+    STORYBOOK_RENDERER: "@storybook/react",
+  };
   const html = `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Storybook</title>
-<script>globalThis.FEATURES = ${scriptValue(options.features ?? {})}; globalThis.CONFIG_TYPE = ${scriptValue(options.configType)};</script>
+<script>Object.assign(globalThis, ${scriptValue(globals)});</script>
 ${head}
 ${css.map((file) => `<link rel="stylesheet" href="./${basename(file.path)}">`).join("\n")}
 </head><body>
